@@ -1,6 +1,6 @@
 # Spec — Fase 1: ingestão e camadas staging/core
 
-Status: rascunho
+Status: planejada. Nada desta fase foi implementado ainda; cada critério é marcado [x] quando o PR correspondente for mergeado.
 Autora: Thaise Amaral
 
 ## 1. Objetivo
