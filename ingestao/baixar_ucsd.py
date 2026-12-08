@@ -7,17 +7,22 @@ Requisito R1 da spec da fase 1:
 
 from __future__ import annotations
 
+import argparse
 import logging
 import shutil
 import sys
 import urllib.request
 from pathlib import Path
 
-URL_BASE = "https://mcauleylab.ucsd.edu/public_datasets/gdrive/goodreads/byGenre/"
-ARQUIVOS = [
-    "goodreads_books_children.json.gz",
-    "goodreads_interactions_children.json.gz",
-]
+URL_GERAL = "https://mcauleylab.ucsd.edu/public_datasets/gdrive/goodreads/"
+URL_GENERO = URL_GERAL + "byGenre/"
+
+# Nome do arquivo -> pasta do site onde ele está
+ARQUIVOS = {
+    "goodreads_books_children.json.gz": URL_GENERO,
+    "goodreads_interactions_children.json.gz": URL_GENERO,
+    "goodreads_book_authors.json.gz": URL_GERAL,
+}
 RAIZ = Path(__file__).resolve().parent.parent
 PASTA_DESTINO = RAIZ / "data" / "ucsd"
 
@@ -53,11 +58,20 @@ def baixar_arquivo(url: str, destino: Path) -> bool:
     return True
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Baixa arquivos do Goodreads Dataset (UCSD).")
+    parser.add_argument(
+        "--arquivo",
+        choices=sorted(ARQUIVOS),
+        help="Baixa só este arquivo. Sem esta opção, baixa todos.",
+    )
+    args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    nomes = [args.arquivo] if args.arquivo else list(ARQUIVOS)
     try:
-        for nome in ARQUIVOS:
-            baixar_arquivo(URL_BASE + nome, PASTA_DESTINO / nome)
+        for nome in nomes:
+            baixar_arquivo(ARQUIVOS[nome] + nome, PASTA_DESTINO / nome)
     except Exception:
         log.exception("Falha no download")
         return 1
