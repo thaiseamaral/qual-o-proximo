@@ -50,4 +50,18 @@ def test_main_retorna_1_quando_falha(tmp_path, monkeypatch):
     monkeypatch.setattr(baixar_ucsd, "PASTA_DESTINO", tmp_path)
     monkeypatch.setattr(baixar_ucsd.urllib.request, "urlopen", falhar)
 
-    assert baixar_ucsd.main() == 1
+    assert baixar_ucsd.main([]) == 1
+
+
+def test_main_baixa_so_o_arquivo_escolhido(tmp_path, monkeypatch):
+    urls_chamadas = []
+
+    def falso_urlopen(url, timeout):
+        urls_chamadas.append(url)
+        return io.BytesIO(b"dados")
+
+    monkeypatch.setattr(baixar_ucsd, "PASTA_DESTINO", tmp_path)
+    monkeypatch.setattr(baixar_ucsd.urllib.request, "urlopen", falso_urlopen)
+
+    assert baixar_ucsd.main(["--arquivo", "goodreads_book_authors.json.gz"]) == 0
+    assert urls_chamadas == [baixar_ucsd.URL_GERAL + "goodreads_book_authors.json.gz"]
