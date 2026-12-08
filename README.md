@@ -50,9 +50,18 @@ dbt debug
 
 - [x] Fase 0: desenho, repositório e ambiente
 - [ ] Fase 1: ingestão e camadas staging/core
+  - [x] R1: download do dataset UCSD
+  - [x] R2: carga na raw do BigQuery (livros e autores)
+  - [x] R3: dicionário da fonte
+  - [x] R4: staging (livros, autores e ponte livro-autor)
+  - [ ] R5/R6: foto da estante e casamento com o catálogo
+  - [ ] R7: camada core (dim_obra, fct_interacao)
+  - [ ] R8: dbt no CI
 - [ ] Fase 2: features, recomendação e avaliação offline
 - [ ] Fase 3: servidor MCP
-- [ ] Fase 4: foto da estante e Kindle
+  - [x] Primeira versão: buscar_obra e livros_do_autor consultando o staging
+  - [ ] recomendar, buscar_historico e registrar_leitura
+- [ ] Fase 4: Kindle
 - [ ] Fase 5: séries (novo domínio)
 
 ## Dados
