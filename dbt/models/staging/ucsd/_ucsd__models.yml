@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: stg_ucsd__books
+    description: "Livros (edições) do UCSD, um por linha, com os campos do JSON tipados."
+    columns:
+      - name: id_livro
+        description: "Id da edição no Goodreads (book_id)."
+        data_tests:
+          - unique
+          - not_null
+      - name: id_obra_fonte
+        description: "Id da obra no Goodreads (work_id). Várias edições podem apontar para a mesma obra."
+      - name: ds_titulo
+        data_tests:
+          - not_null
+
+  - name: stg_ucsd__authors
+    description: "Autores do UCSD, um por linha."
+    columns:
+      - name: id_autor
+        data_tests:
+          - unique
+          - not_null
+      - name: ds_nome
+        description: "Nome do autor. A fonte traz 5 autores com name vazio (verificado em 07/12/2026); nenhum deles aparece nos livros da amostra."
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+
+  - name: stg_ucsd__book_authors
+    description: "Ponte livro x autor: uma linha por autor de cada livro."
+    columns:
+      - name: id_livro
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ucsd__books')
+                field: id_livro
+      - name: id_autor
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ucsd__authors')
+                field: id_autor
