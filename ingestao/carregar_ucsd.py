@@ -17,7 +17,7 @@ import gzip
 import logging
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from google.cloud import bigquery
@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
 
     limite = args.limite or None
     id_carga = uuid.uuid4().hex
-    dt_carga = datetime.now(timezone.utc)
+    dt_carga = datetime.now(UTC)
 
     try:
         cliente = bigquery.Client()
