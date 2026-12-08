@@ -3,3 +3,4 @@ dbt-bigquery==1.12.5
 pytest==9.2.0
 ruff==0.17.6
 google-cloud-bigquery==3.47.1
+mcp==2.3.0
