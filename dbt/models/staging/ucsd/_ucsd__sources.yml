@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: ucsd
+    description: "Goodreads Dataset (UCSD), carregado na camada raw pelos scripts de ingestao/."
+    schema: raw
+    tables:
+      - name: raw_ucsd_books
+        description: "Uma linha por livro (edição) do recorte Children, com o JSON original em payload."
+      - name: raw_ucsd_authors
+        description: "Uma linha por autor do dataset completo, com o JSON original em payload."
