@@ -28,15 +28,9 @@ clean-targets:         # directories to be removed by `dbt clean`
 
 models:
   qual_o_proximo:
-    staging:
+    silver:
       +materialized: view
-      +schema: staging
-    core:
+      +schema: silver
+    gold:
       +materialized: table
-      +schema: core
-    features:
-      +materialized: table
-      +schema: features
-    serving:
-      +materialized: table
-      +schema: serving
+      +schema: gold

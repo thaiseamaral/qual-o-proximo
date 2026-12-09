@@ -9,7 +9,7 @@ def test_pastas_principais_existem():
 
 
 def test_camadas_do_dbt_existem():
-    for camada in ["staging", "core", "features", "serving"]:
+    for camada in ["silver", "gold"]:
         caminho = RAIZ / "dbt" / "models" / camada
         assert caminho.is_dir(), f"Camada do dbt ausente: {camada}"
 

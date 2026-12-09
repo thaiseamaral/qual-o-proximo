@@ -1,4 +1,4 @@
-"""Baixa o recorte Children do Goodreads Dataset (UCSD) para data/ucsd/.
+"""Baixa os recortes Children e Young Adult do Goodreads Dataset (UCSD) para data/ucsd/.
 
 Requisito R1 da spec da fase 1:
 - rodar duas vezes não baixa de novo o que já existe;
@@ -20,6 +20,7 @@ URL_GENERO = URL_GERAL + "byGenre/"
 # Nome do arquivo -> pasta do site onde ele está
 ARQUIVOS = {
     "goodreads_books_children.json.gz": URL_GENERO,
+    "goodreads_books_young_adult.json.gz": URL_GENERO,
     "goodreads_interactions_children.json.gz": URL_GENERO,
     "goodreads_book_authors.json.gz": URL_GERAL,
 }
