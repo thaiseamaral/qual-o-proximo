@@ -34,3 +34,7 @@ models:
     gold:
       +materialized: table
       +schema: gold
+
+seeds:
+  qual_o_proximo:
+    +schema: silver

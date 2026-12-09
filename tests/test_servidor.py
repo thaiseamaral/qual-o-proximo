@@ -24,7 +24,8 @@ def test_cortar_texto_nulo_continua_nulo():
 def test_formatar_livros_renomeia_e_corta_descricao():
     linhas = [
         {
-            "id_livro": "89378",
+            "id_obra": "89378",
+            "ds_generos": ["Fantasia", "Romance"],
             "ds_titulo": "Dog Heaven",
             "ds_autores": "Cynthia Rylant",
             "nr_ano_publicacao": 1995,
@@ -38,6 +39,7 @@ def test_formatar_livros_renomeia_e_corta_descricao():
 
     assert resultado[0]["titulo"] == "Dog Heaven"
     assert resultado[0]["autores"] == "Cynthia Rylant"
+    assert resultado[0]["generos"] == ["Fantasia", "Romance"]
     assert len(resultado[0]["descricao"]) == servidor.TAMANHO_DESCRICAO + 3
 
 

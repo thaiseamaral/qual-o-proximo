@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: dim_obra
+    description: "Uma linha por obra, com as regras de negócio. É a única tabela que o MCP lê."
+    columns:
+      - name: id_obra
+        description: "Id da obra no Goodreads (work_id)."
+        data_tests:
+          - unique
+          - not_null
+      - name: id_livro_representante
+        description: "Edição que representa a obra: a mais avaliada (desempate: tem sinopse, menor id_livro)."
+        data_tests:
+          - unique
+          - not_null
+      - name: ds_generos
+        description: "Gêneros da obra, do mais lido ao menos lido (corte: 10% do maior gênero e 5 leitores)."
+      - name: fl_romantasia
+        description: "True se a obra tem os gêneros Fantasia e Romance."
+        data_tests:
+          - not_null
+      - name: qt_avaliacoes
+        description: "Soma das avaliações de todas as edições."
+        data_tests:
+          - not_null
+      - name: vlr_nota_media
+        description: "Média ponderada pelas avaliações das edições."
+      - name: fl_avaliacao_confiavel
+        description: "True se a obra tem 50 avaliações ou mais."
+        data_tests:
+          - not_null
+      - name: ds_faixa_nota
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Excelente', 'Muito boa', 'Boa', 'Regular', 'Sem nota']
+      - name: fl_infantil
+        data_tests:
+          - not_null
+      - name: fl_jovem_adulto
+        data_tests:
+          - not_null
+      - name: fl_apto_recomendacao
+        description: "True se a obra tem título e sinopse. Só obras aptas são recomendadas."
+        data_tests:
+          - not_null

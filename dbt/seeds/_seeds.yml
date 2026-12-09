@@ -1,0 +1,12 @@
+version: 2
+
+seeds:
+  - name: genero_estante
+    description: "De-para aprovado: estante do Goodreads -> gênero em português. Uma estante pode valer dois gêneros (ex.: fantasy-romance = Fantasia e Romance)."
+    columns:
+      - name: ds_estante
+        data_tests:
+          - not_null
+      - name: ds_genero
+        data_tests:
+          - not_null

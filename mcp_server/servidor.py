@@ -1,6 +1,6 @@
 """Servidor MCP do Qual o Próximo?
 
-Expõe ferramentas de consulta ao catálogo de livros (camada silver do BigQuery; passa para a gold quando ela existir)
+Expõe ferramentas de consulta ao catálogo de livros (camada gold do BigQuery: gold.dim_obra)
 para um agente de IA, como o Claude Desktop.
 
 Rodar manualmente (para testar se sobe sem erro):
@@ -15,7 +15,7 @@ from typing import Any
 from google.cloud import bigquery
 from mcp.server.mcpserver import MCPServer
 
-DATASET_SILVER = os.environ.get("QOP_DATASET_SILVER", "silver")
+DATASET_GOLD = os.environ.get("QOP_DATASET_GOLD", "gold")
 LIMITE_PADRAO = 5
 LIMITE_MAXIMO = 20
 TAMANHO_DESCRICAO = 300
@@ -55,12 +55,19 @@ def formatar_livros(linhas: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Transforma as linhas do BigQuery no formato que o agente recebe."""
     return [
         {
-            "id_livro": linha["id_livro"],
+            "id_obra": linha["id_obra"],
             "titulo": linha["ds_titulo"],
             "autores": linha.get("ds_autores"),
+            "serie": linha.get("ds_serie"),
+            "volume_serie": linha.get("nr_volume_serie"),
+            "generos": linha.get("ds_generos") or [],
+            "romantasia": linha.get("fl_romantasia"),
             "ano_publicacao": linha.get("nr_ano_publicacao"),
             "nota_media": linha.get("vlr_nota_media"),
+            "faixa_nota": linha.get("ds_faixa_nota"),
             "qt_avaliacoes": linha.get("qt_avaliacoes"),
+            "avaliacao_confiavel": linha.get("fl_avaliacao_confiavel"),
+            "capa": linha.get("ds_url_capa"),
             "descricao": cortar_texto(linha.get("ds_descricao")),
         }
         for linha in linhas
@@ -68,36 +75,35 @@ def formatar_livros(linhas: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def montar_sql(filtro: str) -> str:
-    """Monta a consulta de livros com o nome dos autores.
+    """Monta a consulta de obras na gold.
+
+    Só traz obras aptas a recomendar (título e sinopse). As de nota confiável
+    (50 avaliações ou mais) vêm primeiro, depois as mais avaliadas.
 
     O `filtro` é sempre um texto fixo escrito aqui no código. O que o usuário digita
     entra só pelo parâmetro @termo, nunca colado no SQL (evita SQL injection).
     """
     projeto = obter_cliente().project
-    base = f"`{projeto}.{DATASET_SILVER}"
     return f"""
-        with autores_por_livro as (
-            select
-                ponte.id_livro,
-                string_agg(autor.ds_nome, ', ' order by ponte.nr_ordem_autor) as ds_autores
-            from {base}.stg_ucsd__book_authors` as ponte
-            inner join {base}.stg_ucsd__authors` as autor
-                on autor.id_autor = ponte.id_autor
-            group by ponte.id_livro
-        )
         select
-            livro.id_livro,
-            livro.ds_titulo,
-            autores.ds_autores,
-            livro.nr_ano_publicacao,
-            livro.vlr_nota_media,
-            livro.qt_avaliacoes,
-            livro.ds_descricao
-        from {base}.stg_ucsd__books` as livro
-        left join autores_por_livro as autores
-            on autores.id_livro = livro.id_livro
-        where {filtro}
-        order by livro.qt_avaliacoes desc nulls last
+            obra.id_obra,
+            obra.ds_titulo,
+            obra.ds_autores,
+            obra.ds_serie,
+            obra.nr_volume_serie,
+            obra.ds_generos,
+            obra.fl_romantasia,
+            obra.nr_ano_publicacao,
+            obra.vlr_nota_media,
+            obra.ds_faixa_nota,
+            obra.qt_avaliacoes,
+            obra.fl_avaliacao_confiavel,
+            obra.ds_url_capa,
+            obra.ds_descricao
+        from `{projeto}.{DATASET_GOLD}.dim_obra` as obra
+        where obra.fl_apto_recomendacao
+            and ({filtro})
+        order by obra.fl_avaliacao_confiavel desc, obra.qt_avaliacoes desc
         limit @limite
     """
 
@@ -123,8 +129,8 @@ def buscar_obra(termo: str, limite: int = LIMITE_PADRAO) -> list[dict[str, Any]]
     Devolve os livros mais avaliados primeiro.
     """
     filtro = (
-        "lower(livro.ds_titulo) like concat('%', lower(@termo), '%') "
-        "or lower(livro.ds_descricao) like concat('%', lower(@termo), '%')"
+        "lower(obra.ds_titulo) like concat('%', lower(@termo), '%') "
+        "or lower(obra.ds_descricao) like concat('%', lower(@termo), '%')"
     )
     return consultar(filtro, termo, limite)
 
@@ -135,7 +141,7 @@ def livros_do_autor(nome: str, limite: int = LIMITE_PADRAO) -> list[dict[str, An
 
     Use para perguntas como "livros da Cynthia Rylant".
     """
-    filtro = "lower(autores.ds_autores) like concat('%', lower(@termo), '%')"
+    filtro = "lower(obra.ds_autores) like concat('%', lower(@termo), '%')"
     return consultar(filtro, nome, limite)
 
 
