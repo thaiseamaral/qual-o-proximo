@@ -1,6 +1,16 @@
-# Spec — Fase 1: ingestão e camadas staging/core
+# Spec — Fase 1: ingestão e camadas de dados
 
-Status: planejada. Nada desta fase foi implementado ainda; cada critério é marcado [x] quando o PR correspondente for mergeado.
+Status: em andamento. R1 a R4 e a primeira versão do R7 concluídos; R5, R6 e as interações pendentes. Cada critério é marcado [x] quando o PR correspondente é mergeado.
+
+## Mudanças em relação ao plano original
+
+| Plano | Como ficou | Por quê |
+| --- | --- | --- |
+| Camadas raw, staging e core | **bronze, silver e gold** (datasets com esses nomes) | Arquitetura medalhão; a gold é a única camada lida pelo MCP |
+| Só o recorte Children | **Children + Young Adult** | O público-alvo lê jovem adulto (romance e fantasia) |
+| Grão por livro | **Grão por obra** na gold (`dim_obra`) | Cada edição é um livro no Goodreads; sem isso a mesma obra se repete |
+| Interações na fase 1 | Adiadas | Primeiro o catálogo confiável; interações entram com a recomendação |
+| Sandbox sem DML | Cargas com `WRITE_TRUNCATE` | Incremental (`MERGE`) só quando houver faturamento |
 Autora: Thaise Amaral
 
 ## 1. Objetivo
@@ -47,8 +57,8 @@ Origem dos dados UCSD: https://cseweb.ucsd.edu/~jmcauley/datasets/goodreads.html
 
 Script `ingestao/baixar_ucsd.py` baixa os dois arquivos do recorte Children para `data/ucsd/`.
 
-- [ ] Rodar o script duas vezes não baixa de novo o que já existe.
-- [ ] Se o download falhar, o erro é registrado em log e o script termina com código diferente de 0.
+- [x] Rodar o script duas vezes não baixa de novo o que já existe.
+- [x] Se o download falhar, o erro é registrado em log e o script termina com código diferente de 0.
 
 ### R2 — Carga raw do UCSD
 
@@ -56,24 +66,24 @@ Script `ingestao/carregar_ucsd.py` carrega os arquivos em `raw.raw_ucsd_books` e
 
 Colunas de cada tabela raw: `payload` (STRING com a linha JSON), `ds_arquivo_origem`, `id_carga`, `dt_carga`.
 
-- [ ] Quantidade de linhas na raw = quantidade de linhas do arquivo (validado e registrado em log).
-- [ ] Rodar a carga duas vezes com o mesmo arquivo não duplica linhas.
-- [ ] Teste pytest para a função que lê o arquivo, usando um arquivo pequeno de exemplo em `tests/fixtures/`.
+- [x] Quantidade de linhas na raw = quantidade de linhas do arquivo (validado e registrado em log).
+- [x] Rodar a carga duas vezes com o mesmo arquivo não duplica linhas.
+- [x] Teste pytest para a função que lê o arquivo, usando um arquivo pequeno de exemplo em `tests/fixtures/`.
 
 ### R3 — Validação dos campos da fonte (primeira tarefa depois da carga)
 
 Os nomes dos campos dos JSONs não estão documentados na página da fonte. Antes de escrever o staging:
 
-- [ ] Rodar uma query que lista as chaves JSON presentes em uma amostra da raw e a % de preenchimento de cada uma.
-- [ ] Registrar o resultado em `docs/dicionario-ucsd.md`.
-- [ ] O staging só usa campos que aparecem nesse dicionário.
+- [x] Rodar uma query que lista as chaves JSON presentes em uma amostra da raw e a % de preenchimento de cada uma.
+- [x] Registrar o resultado em `docs/dicionario-ucsd.md`.
+- [x] O staging só usa campos que aparecem nesse dicionário.
 
 ### R4 — Staging
 
 Modelos `stg_ucsd__books` e `stg_ucsd__interactions`: extraem os campos do `payload`, com tipos corretos e nomes no padrão do projeto (`id_`, `ds_`, `dt_`, `qt_`, `vlr_`, `fl_`).
 
-- [ ] Uma linha por livro em `stg_ucsd__books` (teste `unique` + `not_null` no id do livro).
-- [ ] Datas convertidas para DATE/TIMESTAMP; texto vazio vira NULL.
+- [x] Uma linha por livro em `stg_ucsd__books` (teste `unique` + `not_null` no id do livro).
+- [x] Datas convertidas para DATE/TIMESTAMP; texto vazio vira NULL.
 - [ ] Nota fora do intervalo válido é tratada e o critério fica documentado no modelo.
 
 ### R5 — Ingestão da foto da estante
@@ -98,7 +108,9 @@ Cada livro lido na foto precisa virar um `id_obra`. Ordem de tentativa:
 - [ ] Uma tabela `int_casamento_foto` mostra, para cada livro, por qual regra ele casou (ISBN, título+autor ou novo).
 - [ ] A taxa de casamento por regra é registrada. É um indicador de qualidade, não um teste que falha.
 
-### R7 — Core
+### R7 — Gold
+
+Primeira versão entregue: `gold.dim_obra`, uma linha por obra, com as regras de negócio documentadas em `docs/arquitetura.md`. A tabela abaixo é o plano completo, que depende das interações.
 
 | Modelo | Grão | Origem |
 | --- | --- | --- |
@@ -114,10 +126,11 @@ Cada livro lido na foto precisa virar um `id_obra`. Ordem de tentativa:
 
 ### R8 — Engenharia
 
-- [ ] `ruff check` sem erros.
-- [ ] `pytest` passando.
-- [ ] GitHub Actions roda ruff e pytest a cada PR.
-- [ ] Cada requisito acima entra em um PR próprio.
+- [x] `ruff check` sem erros.
+- [x] `pytest` passando.
+- [x] GitHub Actions roda ruff e pytest a cada PR.
+- [x] Cada requisito acima entra em um PR próprio.
+- [ ] `dbt build` no CI.
 
 ## 6. Definição de pronto da fase 1
 
