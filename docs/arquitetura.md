@@ -150,6 +150,7 @@ As ferramentas só devolvem obras aptas, com as de nota confiável primeiro, e l
 | Fundação: repositório, ambiente, CI, spec | ✅ |
 | Catálogo: UCSD e Open Library → bronze, silver e gold | ✅ |
 | Entrega: MCP lendo da gold | ✅ primeira versão |
+| Orquestração: Airflow local com DAG ingestão → dbt build | ⬜ |
 | Histórico do leitor: foto da estante, registrar leitura, Kindle | ⬜ |
 | Recomendação: embeddings, recomendar, busca por gênero e nota, avaliação offline | ⬜ |
 | Qualidade: dbt no CI, dev e prod, contratos, desempenho | ⬜ |
