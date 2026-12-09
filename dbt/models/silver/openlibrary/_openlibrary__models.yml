@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: stg_openlibrary__works
+    description: "Obras da Open Library, uma por linha (carga mais recente), com a sinopse do /works."
+    columns:
+      - name: id_obra_openlibrary
+        description: "Id da obra na Open Library, ex.: /works/OL17715454W."
+        data_tests:
+          - unique
+          - not_null
+      - name: ds_titulo
+        data_tests:
+          - not_null
+      - name: ds_descricao
+        description: "Sinopse do /works. Nula quando a obra não tem descrição na Open Library."
+      - name: ds_isbns
+        description: "ISBNs de todas as edições, só dígitos. Usados para casar com o UCSD."
+      - name: ds_assuntos
+        description: "Assuntos (subject) da Open Library. Base para o gênero."
+      - name: ds_serie
+        description: "Série, tirada do assunto que começa com Serie: ou Series:."
+      - name: fl_box_set
+        description: "True se a obra é uma coleção (subject book_set). Fica na silver; a gold decide."
+        data_tests:
+          - not_null

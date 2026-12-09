@@ -12,7 +12,7 @@ Legenda: ✅ construído · ⬜ planejado
 flowchart LR
     A[Goodreads Dataset UCSD<br/>Children + Young Adult] --> B[Ingestão em Python]
     C[Foto da estante ⬜] -.-> B
-    D[Google Books API ⬜] -.-> B
+    D[Open Library API] --> B
     B --> E[(Bronze<br/>JSON bruto)]
     E --> F[Silver<br/>limpa e tipa]
     F --> G[Gold<br/>regras de negócio]
@@ -40,7 +40,7 @@ A macro `generate_schema_name` faz o dbt gravar exatamente nos datasets `silver`
 | Goodreads Dataset (UCSD), recortes Children e Young Adult | Catálogo e histórico de leitores (dados de 2017, uso acadêmico) | ✅ livros e autores carregados |
 | UCSD, interações | Quem leu o quê e com que nota: base da recomendação | ⬜ |
 | Foto da estante | Entrada do leitor: o app lê os títulos da imagem | ⬜ |
-| Google Books API | Completa o catálogo com livros que não estão no UCSD (ex.: lançamentos depois de 2017) | ⬜ |
+| Open Library API | Completa o catálogo com livros que não estão no UCSD (lançamentos depois de 2017) | ✅ busca por autor ou título, com sinopse |
 | Kindle | Nova fonte de histórico | ⬜ |
 
 ## Modelo de dados construído
@@ -52,6 +52,8 @@ A macro `generate_schema_name` faz o dbt gravar exatamente nos datasets `silver`
 | `raw_ucsd_books_children` | 1 linha do arquivo | `payload`, `ds_arquivo_origem`, `id_carga`, `dt_carga` |
 | `raw_ucsd_books_young_adult` | 1 linha do arquivo | idem |
 | `raw_ucsd_authors` | 1 linha do arquivo | idem |
+| `raw_openlibrary_search` | 1 obra por busca (append) | `payload`, `ds_termo_busca`, `id_carga`, `dt_carga` |
+| `raw_openlibrary_works` | 1 obra por consulta (append) | `payload`, `id_obra_openlibrary`, `id_carga`, `dt_carga` |
 
 ### Silver
 
@@ -62,12 +64,16 @@ A macro `generate_schema_name` faz o dbt gravar exatamente nos datasets `silver`
 | `stg_ucsd__book_authors` | 1 livro × autor | Ponte com papel (autor, ilustrador...) e ordem |
 | `stg_ucsd__book_shelves` | 1 livro × estante | Estantes criadas pelos leitores (`popular_shelves`) e quantos usaram cada uma |
 | `genero_estante` (seed) | 1 estante × gênero | De-para aprovado de estante para 14 gêneros em português |
+| `stg_openlibrary__works` | 1 obra da Open Library | Junta a busca com o `/works` (sinopse); fica a carga mais recente; série tirada do assunto; `fl_box_set` |
+| `genero_assunto` (seed) | 1 assunto × gênero | De-para de assunto da Open Library para os mesmos gêneros |
 
 Achados da fonte, mantidos como aviso (`severity: warn`) e documentados no modelo: 5 autores sem nome e 1 livro sem título.
 
 ### Gold: `dim_obra`
 
-Uma linha por **obra**. No Goodreads cada edição é um livro diferente: sem esse grão, a mesma obra apareceria várias vezes na recomendação. 214.812 edições viram 113.642 obras.
+Uma linha por **obra**, juntando as duas fontes (`ds_fonte`). No Goodreads cada edição é um livro diferente: sem esse grão, a mesma obra apareceria várias vezes na recomendação. 214.812 edições viram 113.642 obras. Obras da Open Library entram quando não casam com o UCSD pelo ISBN.
+
+O porquê e a evidência de cada regra estão em [regras-de-negocio.md](regras-de-negocio.md).
 
 | Coluna | Regra |
 | --- | --- |

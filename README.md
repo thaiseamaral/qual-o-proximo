@@ -7,7 +7,7 @@ O foco do projeto é a **camada de dados**: regras de negócio decididas com dad
 ## Arquitetura
 
 ```
-Dataset UCSD (Goodreads: Children + Young Adult)
+Dataset UCSD (Goodreads: Children + Young Adult) + API da Open Library
   → Ingestão em Python → BigQuery bronze (JSON bruto)
   → dbt: silver (views limpas) → gold (dim_obra, regras de negócio)
   → Servidor MCP (lê só da gold) → Claude como agente
@@ -15,6 +15,7 @@ Dataset UCSD (Goodreads: Children + Young Adult)
 
 Documento completo de arquitetura e modelo de dados: [docs/arquitetura.md](docs/arquitetura.md)
 Spec da fase atual: [docs/spec-fase-1.md](docs/spec-fase-1.md)
+Regras de negócio, com a evidência de cada decisão: [docs/regras-de-negocio.md](docs/regras-de-negocio.md)
 
 ## Estrutura
 
@@ -54,7 +55,8 @@ dbt debug
   - [x] R2: carga na bronze do BigQuery (livros Children e Young Adult, autores)
   - [x] R3: dicionário da fonte
   - [x] R4: silver (livros, autores, ponte livro-autor e estantes)
-  - [ ] R5/R6: foto da estante, Google Books e casamento com o catálogo
+  - [x] R6a: Open Library (busca, sinopse e casamento com o UCSD por ISBN)
+  - [ ] R5: foto da estante
   - [x] R7: gold `dim_obra` (uma linha por obra, gêneros, romantasia, faixa de nota, apto a recomendar)
   - [ ] R8: dbt no CI
 - [ ] Fase 2: features, recomendação e avaliação offline
