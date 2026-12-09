@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: openlibrary
+    description: "API da Open Library, gravada crua na bronze por ingestao/buscar_openlibrary.py (append)."
+    schema: bronze
+    tables:
+      - name: raw_openlibrary_search
+        description: "Uma linha por obra devolvida pelo /search.json em cada carga. Uma obra buscada duas vezes aparece duas vezes."
+      - name: raw_openlibrary_works
+        description: "Uma linha por obra consultada no /works/{key}.json em cada carga. Traz a sinopse (description)."

@@ -10,3 +10,13 @@ seeds:
       - name: ds_genero
         data_tests:
           - not_null
+
+  - name: genero_assunto
+    description: "De-para aprovado (RN14): assunto (subject) da Open Library, em minúsculas -> gênero em português. Um assunto pode valer dois gêneros (ex.: romantasy = Fantasia e Romance)."
+    columns:
+      - name: ds_assunto
+        data_tests:
+          - not_null
+      - name: ds_genero
+        data_tests:
+          - not_null
