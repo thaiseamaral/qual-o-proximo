@@ -1,67 +1,48 @@
-import io
+import gzip
+import json
+from datetime import UTC, datetime
 
-import pytest
-
-from ingestao import baixar_ucsd
-from ingestao.baixar_ucsd import baixar_arquivo
-
-
-def test_pula_quando_arquivo_ja_existe(tmp_path):
-    destino = tmp_path / "livros.json.gz"
-    destino.write_bytes(b"conteudo antigo")
-
-    baixou = baixar_arquivo("http://nao-deve-ser-chamado", destino)
-
-    assert baixou is False
-    assert destino.read_bytes() == b"conteudo antigo"
+from ingestao import carregar_ucsd
 
 
-def test_baixa_quando_arquivo_nao_existe(tmp_path, monkeypatch):
-    destino = tmp_path / "ucsd" / "livros.json.gz"
-    monkeypatch.setattr(
-        baixar_ucsd.urllib.request, "urlopen", lambda url, timeout: io.BytesIO(b"dados novos")
-    )
-
-    baixou = baixar_arquivo("http://exemplo", destino)
-
-    assert baixou is True
-    assert destino.read_bytes() == b"dados novos"
+def criar_arquivo(pasta, linhas):
+    """Cria um .json.gz pequeno, no mesmo formato dos arquivos do UCSD."""
+    arquivo = pasta / "livros.json.gz"
+    with gzip.open(arquivo, "wt", encoding="utf-8") as f:
+        f.write("\n".join(linhas))
+    return arquivo
 
 
-def test_falha_nao_deixa_arquivo_incompleto(tmp_path, monkeypatch):
-    destino = tmp_path / "livros.json.gz"
+def test_ler_linhas_respeita_o_limite(tmp_path):
+    arquivo = criar_arquivo(tmp_path, ['{"id": 1}', '{"id": 2}', '{"id": 3}'])
 
-    def falhar(url, timeout):
-        raise OSError("sem internet")
-
-    monkeypatch.setattr(baixar_ucsd.urllib.request, "urlopen", falhar)
-
-    with pytest.raises(OSError):
-        baixar_arquivo("http://exemplo", destino)
-
-    assert not destino.exists()
-    assert not (tmp_path / "livros.json.gz.parcial").exists()
+    assert carregar_ucsd.ler_linhas(arquivo, limite=2) == ['{"id": 1}', '{"id": 2}']
 
 
-def test_main_retorna_1_quando_falha(tmp_path, monkeypatch):
-    def falhar(url, timeout):
-        raise OSError("sem internet")
+def test_ler_linhas_sem_limite_le_o_arquivo_inteiro(tmp_path):
+    arquivo = criar_arquivo(tmp_path, ['{"id": 1}', '{"id": 2}', '{"id": 3}'])
 
-    monkeypatch.setattr(baixar_ucsd, "PASTA_DESTINO", tmp_path)
-    monkeypatch.setattr(baixar_ucsd.urllib.request, "urlopen", falhar)
-
-    assert baixar_ucsd.main([]) == 1
+    assert len(carregar_ucsd.ler_linhas(arquivo, limite=None)) == 3
 
 
-def test_main_baixa_so_o_arquivo_escolhido(tmp_path, monkeypatch):
-    urls_chamadas = []
+def test_ler_linhas_pula_linhas_vazias(tmp_path):
+    arquivo = criar_arquivo(tmp_path, ['{"id": 1}', "", "   ", '{"id": 2}'])
 
-    def falso_urlopen(url, timeout):
-        urls_chamadas.append(url)
-        return io.BytesIO(b"dados")
+    assert carregar_ucsd.ler_linhas(arquivo, limite=None) == ['{"id": 1}', '{"id": 2}']
 
-    monkeypatch.setattr(baixar_ucsd, "PASTA_DESTINO", tmp_path)
-    monkeypatch.setattr(baixar_ucsd.urllib.request, "urlopen", falso_urlopen)
 
-    assert baixar_ucsd.main(["--arquivo", "goodreads_book_authors.json.gz"]) == 0
-    assert urls_chamadas == [baixar_ucsd.URL_GERAL + "goodreads_book_authors.json.gz"]
+def test_montar_registros_guarda_o_json_inteiro_e_o_controle_da_carga():
+    dt = datetime(2026, 12, 9, tzinfo=UTC)
+
+    registros = carregar_ucsd.montar_registros(['{"book_id": "1"}'], "livros.json.gz", "carga1", dt)
+
+    assert json.loads(registros[0]["payload"]) == {"book_id": "1"}
+    assert registros[0]["ds_arquivo_origem"] == "livros.json.gz"
+    assert registros[0]["id_carga"] == "carga1"
+    assert registros[0]["dt_carga"] == dt.isoformat()
+
+
+def test_main_sem_o_arquivo_termina_com_erro(tmp_path, monkeypatch):
+    monkeypatch.setattr(carregar_ucsd, "PASTA_ORIGEM", tmp_path)
+
+    assert carregar_ucsd.main(["--arquivo", "goodreads_books_children.json.gz"]) == 1
