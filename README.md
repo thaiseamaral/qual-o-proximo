@@ -49,12 +49,12 @@ dbt debug
 ## Roadmap
 
 - [x] Fase 0: desenho, repositório e ambiente
-- [ ] Fase 1: ingestão e camadas silver/gold
+- [ ] Fase 1: ingestão e camadas bronze, silver e gold
   - [x] R1: download do dataset UCSD
   - [x] R2: carga na bronze do BigQuery (livros Children e Young Adult, autores)
   - [x] R3: dicionário da fonte
   - [x] R4: silver (livros, autores, ponte livro-autor e estantes)
-  - [ ] R5/R6: foto da estante e casamento com o catálogo
+  - [ ] R5/R6: foto da estante, Google Books e casamento com o catálogo
   - [x] R7: gold `dim_obra` (uma linha por obra, gêneros, romantasia, faixa de nota, apto a recomendar)
   - [ ] R8: dbt no CI
 - [ ] Fase 2: features, recomendação e avaliação offline
