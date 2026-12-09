@@ -1,6 +1,6 @@
 """Servidor MCP do Qual o Próximo?
 
-Expõe ferramentas de consulta ao catálogo de livros (camada staging do BigQuery)
+Expõe ferramentas de consulta ao catálogo de livros (camada silver do BigQuery; passa para a gold quando ela existir)
 para um agente de IA, como o Claude Desktop.
 
 Rodar manualmente (para testar se sobe sem erro):
@@ -15,7 +15,7 @@ from typing import Any
 from google.cloud import bigquery
 from mcp.server.mcpserver import MCPServer
 
-DATASET_STAGING = os.environ.get("QOP_DATASET_STAGING", "dev_staging")
+DATASET_SILVER = os.environ.get("QOP_DATASET_SILVER", "silver")
 LIMITE_PADRAO = 5
 LIMITE_MAXIMO = 20
 TAMANHO_DESCRICAO = 300
@@ -23,7 +23,7 @@ TAMANHO_DESCRICAO = 300
 servidor = MCPServer(
     name="qual-o-proximo",
     instructions=(
-        "Catálogo de livros infantis do Goodreads (amostra). "
+        "Catálogo de livros infantis e jovem adulto do Goodreads. "
         "Use buscar_obra para procurar por tema ou título, e livros_do_autor para procurar por autor."
     ),
 )
@@ -74,7 +74,7 @@ def montar_sql(filtro: str) -> str:
     entra só pelo parâmetro @termo, nunca colado no SQL (evita SQL injection).
     """
     projeto = obter_cliente().project
-    base = f"`{projeto}.{DATASET_STAGING}"
+    base = f"`{projeto}.{DATASET_SILVER}"
     return f"""
         with autores_por_livro as (
             select

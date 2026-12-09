@@ -8,8 +8,8 @@ O foco do projeto é a **camada de dados**: modelo de eventos, features point-in
 
 ```
 Fontes (dataset UCSD, Google Books, foto da estante)
-  → Ingestão em Python → BigQuery (raw)
-  → dbt: staging → core → features → serving
+  → Ingestão em Python → BigQuery (bronze)
+  → dbt: silver → gold
   → Servidor MCP → Claude como agente
 ```
 
@@ -22,7 +22,7 @@ Spec da fase atual: [docs/spec-fase-1.md](docs/spec-fase-1.md)
 | --- | --- |
 | `docs/` | Specs (SDD) e decisões de arquitetura |
 | `ingestao/` | Scripts Python de ingestão |
-| `dbt/` | Projeto dbt (staging, core, features, serving) |
+| `dbt/` | Projeto dbt (silver e gold) |
 | `mcp_server/` | Servidor MCP (fase 3) |
 | `tests/` | Testes pytest |
 | `data/` | Arquivos locais, fora do Git |
@@ -49,20 +49,20 @@ dbt debug
 ## Roadmap
 
 - [x] Fase 0: desenho, repositório e ambiente
-- [ ] Fase 1: ingestão e camadas staging/core
+- [ ] Fase 1: ingestão e camadas silver/gold
   - [x] R1: download do dataset UCSD
-  - [x] R2: carga na raw do BigQuery (livros e autores)
+  - [x] R2: carga na bronze do BigQuery (livros e autores)
   - [x] R3: dicionário da fonte
-  - [x] R4: staging (livros, autores e ponte livro-autor)
+  - [x] R4: silver (livros, autores e ponte livro-autor)
   - [ ] R5/R6: foto da estante e casamento com o catálogo
-  - [ ] R7: camada core (dim_obra, fct_interacao)
+  - [ ] R7: camada gold (regras de negócio; o MCP só lê daqui)
   - [ ] R8: dbt no CI
 - [ ] Fase 2: features, recomendação e avaliação offline
 - [ ] Fase 3: servidor MCP
-  - [x] Primeira versão: buscar_obra e livros_do_autor consultando o staging
+  - [x] Primeira versão: buscar_obra e livros_do_autor consultando a silver
   - [ ] recomendar, buscar_historico e registrar_leitura
 - [ ] Fase 4: Kindle
-- [ ] Fase 5: séries (novo domínio)
+- [ ] Fase 5: aplicação web de demonstração
 
 ## Dados
 

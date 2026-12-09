@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: stg_ucsd__books
-    description: "Livros (edições) do UCSD, um por linha, com os campos do JSON tipados."
+    description: "Livros (edições) do UCSD, recortes Children e Young Adult, um por linha, com os campos do JSON tipados."
     columns:
       - name: id_livro
         description: "Id da edição no Goodreads (book_id)."
@@ -12,6 +12,17 @@ models:
       - name: id_obra_fonte
         description: "Id da obra no Goodreads (work_id). Várias edições podem apontar para a mesma obra."
       - name: ds_titulo
+        description: "Título do livro. A fonte traz 1 livro sem título, nem em title nem em title_without_series (book_id 2433394, recorte Children, verificado em 08/12/2026). Ele fica na silver; a gold exclui livros sem título."
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: fl_infantil
+        description: "True se o livro está no recorte Children."
+        data_tests:
+          - not_null
+      - name: fl_jovem_adulto
+        description: "True se o livro está no recorte Young Adult."
         data_tests:
           - not_null
 

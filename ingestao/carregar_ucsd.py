@@ -1,7 +1,7 @@
-"""Carrega arquivos do Goodreads Dataset (UCSD) na camada raw do BigQuery.
+"""Carrega arquivos do Goodreads Dataset (UCSD) na camada bronze do BigQuery.
 
 Requisito R2 da spec da fase 1:
-- cada linha do arquivo vira uma linha na raw, com o JSON inteiro em `payload`;
+- cada linha do arquivo vira uma linha na bronze, com o JSON inteiro em `payload`;
 - rodar duas vezes não duplica (WRITE_TRUNCATE substitui a tabela);
 - a quantidade de linhas na tabela é conferida com a quantidade enviada.
 
@@ -24,12 +24,13 @@ from google.cloud import bigquery
 
 RAIZ = Path(__file__).resolve().parent.parent
 PASTA_ORIGEM = RAIZ / "data" / "ucsd"
-DATASET = "raw"
+DATASET = "bronze"
 LOCALIZACAO = "US"
 
 TABELAS = {
-    "goodreads_books_children.json.gz": "raw_ucsd_books",
-    "goodreads_interactions_children.json.gz": "raw_ucsd_interactions",
+    "goodreads_books_children.json.gz": "raw_ucsd_books_children",
+    "goodreads_books_young_adult.json.gz": "raw_ucsd_books_young_adult",
+    "goodreads_interactions_children.json.gz": "raw_ucsd_interactions_children",
     "goodreads_book_authors.json.gz": "raw_ucsd_authors",
 }
 
@@ -59,7 +60,7 @@ def ler_linhas(arquivo: Path, limite: int | None) -> list[str]:
 def montar_registros(
     linhas: list[str], nome_arquivo: str, id_carga: str, dt_carga: datetime
 ) -> list[dict]:
-    """Transforma cada linha JSON em um registro da raw, com as colunas de controle."""
+    """Transforma cada linha JSON em um registro da bronze, com as colunas de controle."""
     return [
         {
             "payload": linha,
@@ -83,7 +84,7 @@ def carregar_no_bigquery(cliente: bigquery.Client, registros: list[dict], tabela
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Carrega arquivos UCSD na raw do BigQuery.")
+    parser = argparse.ArgumentParser(description="Carrega arquivos UCSD na bronze do BigQuery.")
     parser.add_argument(
         "--arquivo",
         choices=sorted(TABELAS),
