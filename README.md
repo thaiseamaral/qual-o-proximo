@@ -15,6 +15,8 @@ flowchart LR
     E --> F[🥇 Gold<br/>dim_obra<br/>regras de negócio]
     F --> G[🔌 Servidor MCP<br/>lê só da gold]
     G --> H[🤖 Claude]
+    O[⏱️ Airflow<br/>orquestração<br/>pendente] -. agenda .-> C
+    O -. dbt build .-> F
 ```
 
 - **Bronze:** o dado como veio da fonte (JSON cru), gravado pelos scripts Python. Nada é interpretado.
@@ -28,12 +30,13 @@ flowchart LR
 | **1** ✅ | Fundação | Repositório · spec · CI · testes | PR obrigatório com CI verde; 28 testes Python e 37 do dbt |
 | **1** ✅ | Catálogo | UCSD · Open Library · bronze → silver → gold | 113,7 mil obras, uma linha por obra, 17 regras de negócio validadas com dados |
 | **1** ✅ | Entrega | Servidor MCP · `buscar_obra` · `livros_do_autor` | O Claude escolhe a ferramenta; o servidor roda SQL fixo e parametrizado, só na gold |
+| **1** ⬜ | Orquestração | Airflow local · DAG ingestão → `dbt build` | O pipeline roda sozinho, na ordem, com os testes; hoje é manual |
 | **2** ⬜ | Histórico do leitor | Foto da estante · `registrar_leitura` · Kindle · cache-aside | O sistema passa a saber o que o leitor leu |
 | **2** ⬜ | Recomendação | Embeddings · `recomendar` · busca por gênero e nota · avaliação offline | Hoje quem escolhe o livro é o Claude; aqui entra o modelo próprio |
 | **2** ⬜ | Qualidade | dbt no CI · dev e prod · contratos · desempenho | SQL quebrado não chega à gold que o MCP lê |
 | **2** ⬜ | Aplicação web | Página de recomendação | O leitor informa o que leu e recebe o próximo livro com capa e motivo |
 
-## Fase 1: concluída
+## Fase 1: base de dados
 
 <details>
 <summary><b>Fundação</b>: repositório, spec e CI com testes</summary>
@@ -77,6 +80,16 @@ Todas as regras, com evidência e data: [docs/regras-de-negocio.md](docs/regras-
 - **`livros_do_autor`:** busca pelo nome do autor.
 - As duas devolvem só obras aptas, as de nota confiável primeiro, com gêneros, romantasia, série, faixa de nota e capa.
 - **Exemplo:** a pergunta "livros da Stephanie Garber" devolve Caraval uma vez só (uma linha por obra) e os livros de 2021 em diante vindos da Open Library, com série e romantasia.
+</details>
+
+<details>
+<summary><b>Orquestração</b> (pendente): o pipeline roda sozinho</summary>
+
+- **Hoje:** cada etapa é manual. Se ninguém rodar a ingestão e o `dbt build`, a gold fica desatualizada e o Claude não vê os livros novos.
+- **Airflow** (open source) rodando local com Docker, sem custo. Uma DAG em Python: ingestão → bronze → `dbt build` (silver, gold e testes). Se um teste falhar, a gold não é atualizada.
+- **dbt + Airflow** com o pacote `astronomer-cosmos`: cada modelo do dbt vira uma tarefa no Airflow.
+- **Dois gatilhos:** agendado (rebuscar as autoras conhecidas toda semana) e sob demanda (livro que não está na gold).
+- **Depende de** separar dev e prod. O Cloud Composer (Airflow gerenciado, pago) fica para produção.
 </details>
 
 ## Fase 2: próximos passos
