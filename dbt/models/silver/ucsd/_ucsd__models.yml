@@ -57,3 +57,19 @@ models:
               arguments:
                 to: ref('stg_ucsd__authors')
                 field: id_autor
+
+  - name: stg_ucsd__book_shelves
+    description: "Estantes dos leitores por livro (popular_shelves): uma linha por livro x estante."
+    columns:
+      - name: id_livro
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ucsd__books')
+                field: id_livro
+      - name: ds_estante
+        data_tests:
+          - not_null
+      - name: qt_usuarios
+        description: "Quantos leitores colocaram o livro nesta estante."
