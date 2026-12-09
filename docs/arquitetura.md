@@ -102,7 +102,11 @@ Cada regra foi decidida depois de uma consulta de validação. Exemplos: 97,5% d
 | Silver | `int_` de features | 1 obra ou leitor por data | Cálculos intermediários, **point-in-time** (só usam eventos anteriores à data, para não vazar o futuro na avaliação) |
 | Gold | `rec_proximo_livro` | 1 obra recomendada por leitor | Top N com o motivo |
 
-## Lógica de recomendação (planejada)
+## Lógica de recomendação
+
+**Estado atual:** o projeto ainda não tem modelo de recomendação próprio. Hoje o Claude escolhe o próximo livro raciocinando sobre o que as ferramentas do MCP devolvem da gold. O plano abaixo substitui essa escolha por um modelo, e o Claude passa a só explicar a recomendação.
+
+Plano:
 
 1. Perfil do leitor: embeddings das sinopses das obras lidas, ponderados pela nota.
 2. Candidatos: similaridade de cosseno com as obras aptas da gold.
@@ -141,9 +145,12 @@ As ferramentas só devolvem obras aptas, com as de nota confiável primeiro, e l
 
 ## Roadmap
 
-1. **Fase 0:** desenho, repositório e ambiente. ✅
-2. **Fase 1, dados:** bronze, silver e gold com testes. ✅ (foto da estante e Google Books ⬜)
-3. **Fase 2, recomendação:** interações, features e avaliação offline. ⬜
-4. **Fase 3, entrega:** servidor MCP lendo da gold. ✅ primeira versão
-5. **Fase 4, novas fontes:** Kindle. ⬜
-6. **Fase 5, demonstração:** aplicação web para mostrar o uso na prática. ⬜
+| Bloco | Status |
+| --- | --- |
+| Fundação: repositório, ambiente, CI, spec | ✅ |
+| Catálogo: UCSD e Open Library → bronze, silver e gold | ✅ |
+| Entrega: MCP lendo da gold | ✅ primeira versão |
+| Histórico do leitor: foto da estante, registrar leitura, Kindle | ⬜ |
+| Recomendação: embeddings, recomendar, busca por gênero e nota, avaliação offline | ⬜ |
+| Qualidade: dbt no CI, dev e prod, contratos, desempenho | ⬜ |
+| Demonstração: aplicação web | ⬜ |
