@@ -1,142 +1,143 @@
 # Arquitetura e modelo de dados
 
-O Qual o Próximo? é uma plataforma de recomendação de livros: o leitor monta o histórico de leitura (foto da estante, Kindle, bases públicas) e recebe o próximo livro com o motivo. Depois, o mesmo motor passa a recomendar séries.
+O Qual o Próximo? é uma plataforma de recomendação de livros. O projeto nasceu de uma necessidade real: ajudar uma leitora jovem a escolher o próximo livro a partir do que ela já leu e gostou.
 
-O foco do projeto é a camada de dados e a engenharia: fontes únicas, feature store, testes, contratos e entrega da recomendação para um agente de IA via MCP. O algoritmo é propositalmente simples.
+O foco é a camada de dados e a engenharia: camadas medalhão no BigQuery, regras de negócio decididas com dados, testes, CI e entrega para um agente de IA via MCP. O algoritmo de recomendação é propositalmente simples.
+
+Legenda: ✅ construído · ⬜ planejado
 
 ## Arquitetura
 
 ```mermaid
-flowchart TB
-    subgraph Fontes
-        A[Goodreads Dataset UCSD]
-        B[Google Books API]
-        C[Foto da estante]
-        D[Kindle - fase 4]
-        E[TMDB séries - fase 5]
-    end
-
-    F[Ingestão em Python] --> G[(BigQuery raw)]
-    A --> F
-    B --> F
-    C --> F
-    D -.-> F
-    E -.-> F
-
-    subgraph dbt["dbt: testes e contratos em cada camada"]
-        H[Staging<br/>limpa e tipa] --> I[Core<br/>obras e eventos]
-        I --> J[Features<br/>leitor e obra]
-        J --> K[Serving<br/>top n e motivo]
-    end
-
-    G --> H
-    K --> L[Servidor MCP<br/>4 ferramentas em Python]
-    L --> M[Claude como agente<br/>conversa e recomenda]
-    L -. novas leituras voltam para o core .-> I
+flowchart LR
+    A[Goodreads Dataset UCSD<br/>Children + Young Adult] --> B[Ingestão em Python]
+    C[Foto da estante ⬜] -.-> B
+    D[Google Books API ⬜] -.-> B
+    B --> E[(Bronze<br/>JSON bruto)]
+    E --> F[Silver<br/>limpa e tipa]
+    F --> G[Gold<br/>regras de negócio]
+    G --> H[Servidor MCP<br/>Python]
+    H --> I[Claude<br/>conversa e recomenda]
+    G -.-> J[Aplicação web ⬜]
 ```
 
-Tudo o que o agente recebe passa pelas camadas testadas do dbt, e as respostas do leitor voltam para o core como novos eventos.
+Regra central: **o MCP e a aplicação leem só da gold**. Nenhuma regra de negócio fica no código do servidor.
+
+## Camadas
+
+| Camada | Dataset | Materialização | O que tem | Regra |
+| --- | --- | --- | --- | --- |
+| Bronze | `bronze` | tabela | A linha do arquivo inteira em `payload` (JSON), com metadados de carga | Nada é interpretado: se a fonte mudar, a ingestão não quebra |
+| Silver | `silver` | view | Campos extraídos, tipados e limpos, uma view por entidade da fonte | Espelho fiel da fonte: limpa e documenta, não decide |
+| Gold | `gold` | tabela | Regras de negócio, uma linha por obra | É o que o MCP lê |
+
+A macro `generate_schema_name` faz o dbt gravar exatamente nos datasets `silver` e `gold`.
 
 ## Fontes
 
-| Fonte | Papel | Fase |
+| Fonte | Papel | Status |
 | --- | --- | --- |
-| Goodreads Dataset (UCSD), recorte Children | Milhares de leitores com histórico real: volume, avaliação offline, cold start | 1 |
-| Foto da estante | Leitora real entrando como cliente nova (`leitora_01`) | 1 |
-| Google Books API | Metadados para casar os livros da foto com o catálogo | 1 |
-| Destaques e sessões do Kindle | Nova fonte de histórico | 4 |
-| TMDB API | Séries, novo domínio | 5 |
+| Goodreads Dataset (UCSD), recortes Children e Young Adult | Catálogo e histórico de leitores (dados de 2017, uso acadêmico) | ✅ livros e autores carregados |
+| UCSD, interações | Quem leu o quê e com que nota: base da recomendação | ⬜ |
+| Foto da estante | Entrada do leitor: o app lê os títulos da imagem | ⬜ |
+| Google Books API | Completa o catálogo com livros que não estão no UCSD (ex.: lançamentos depois de 2017) | ⬜ |
+| Kindle | Nova fonte de histórico | ⬜ |
 
-## Modelo de dados
+## Modelo de dados construído
 
-O modelo tem cinco camadas e um único grão por tabela. Toda obra é genérica (`tp_obra`), então série entra depois sem mudar nenhuma tabela existente.
+### Bronze
 
-| Camada | Tabela | Grão | Colunas principais |
+| Tabela | Grão | Colunas |
+| --- | --- | --- |
+| `raw_ucsd_books_children` | 1 linha do arquivo | `payload`, `ds_arquivo_origem`, `id_carga`, `dt_carga` |
+| `raw_ucsd_books_young_adult` | 1 linha do arquivo | idem |
+| `raw_ucsd_authors` | 1 linha do arquivo | idem |
+
+### Silver
+
+| Modelo | Grão | Destaques |
+| --- | --- | --- |
+| `stg_ucsd__books` | 1 edição (`id_livro`) | Junta os dois recortes; um livro nos dois vira uma linha com `fl_infantil` e `fl_jovem_adulto` |
+| `stg_ucsd__authors` | 1 autor | Nome, nota média e avaliações do autor |
+| `stg_ucsd__book_authors` | 1 livro × autor | Ponte com papel (autor, ilustrador...) e ordem |
+| `stg_ucsd__book_shelves` | 1 livro × estante | Estantes criadas pelos leitores (`popular_shelves`) e quantos usaram cada uma |
+| `genero_estante` (seed) | 1 estante × gênero | De-para aprovado de estante para 14 gêneros em português |
+
+Achados da fonte, mantidos como aviso (`severity: warn`) e documentados no modelo: 5 autores sem nome e 1 livro sem título.
+
+### Gold: `dim_obra`
+
+Uma linha por **obra**. No Goodreads cada edição é um livro diferente: sem esse grão, a mesma obra apareceria várias vezes na recomendação. 214.812 edições viram 113.642 obras.
+
+| Coluna | Regra |
+| --- | --- |
+| `id_obra`, `id_livro_representante` | Edição representante = a mais avaliada; desempate: tem sinopse, depois menor `id_livro` |
+| `ds_titulo`, `ds_descricao`, `ds_url_capa` | Da edição representante |
+| `ds_serie`, `nr_volume_serie` | Extraídos do título, ex.: "Caraval (Caraval, #1)" |
+| `ds_autores`, `ds_colaboradores`, `ds_autor_principal`, `vlr_nota_media_autor` | Autores separados de colaboradores (ilustrador, tradutor...) |
+| `ds_generos`, `ds_genero_principal` | Estantes somadas por gênero; entra o gênero com ≥ 10% dos leitores do maior gênero da obra e ≥ 5 leitores |
+| `fl_romantasia` | Tem Fantasia e Romance |
+| `qt_avaliacoes` | Soma das edições |
+| `vlr_nota_media` | Média ponderada pelas avaliações das edições |
+| `fl_avaliacao_confiavel` | 50 avaliações ou mais |
+| `ds_faixa_nota` | Excelente ≥ 4,20 · Muito boa ≥ 4,00 · Boa ≥ 3,70 · Regular · Sem nota (cortes tirados dos decis das notas) |
+| `fl_infantil`, `fl_jovem_adulto` | Verdadeiro se pelo menos uma edição for do recorte |
+| `fl_apto_recomendacao` | Tem título e sinopse (88% das obras; 92,5% no jovem adulto) |
+
+Cada regra foi decidida depois de uma consulta de validação. Exemplos: 97,5% das obras com várias edições têm a mesma nota em todas (a nota já é da obra), mas só 94 têm a mesma quantidade de avaliações (a quantidade é de cada edição, por isso a soma).
+
+## Modelo de dados planejado
+
+| Camada | Modelo | Grão | Ideia |
 | --- | --- | --- | --- |
-| raw | `raw_ucsd_books` | 1 linha do arquivo | `payload` (JSON), `ds_arquivo_origem`, `id_carga`, `dt_carga` |
-| raw | `raw_ucsd_interactions` | 1 linha do arquivo | `payload` (JSON), `ds_arquivo_origem`, `id_carga`, `dt_carga` |
-| raw | `raw_foto_estante` | 1 resposta da API por foto | `payload` (JSON), `id_leitor`, `ds_arquivo_origem`, `id_carga`, `dt_carga` |
-| staging | `stg_ucsd__books` | 1 livro | campos extraídos do `payload`, tipados e limpos |
-| staging | `stg_ucsd__interactions` | 1 interação | campos extraídos do `payload`, tipados e limpos |
-| core | `dim_obra` | 1 obra | `id_obra`, `tp_obra`, `ds_titulo`, `ds_autor`, `ds_genero_principal`, `ds_sinopse`, `nr_ano_publicacao`, `ds_idioma`, `ds_fonte` |
-| core | `dim_obra_livro` | 1 livro | `id_obra`, `cd_isbn13`, `qt_paginas`, `ds_editora` |
-| core | `dim_leitor` | 1 leitor | `id_leitor`, `dt_cadastro` |
-| core | `fct_interacao` (incremental) | 1 evento | `id_interacao`, `id_leitor`, `id_obra`, `tp_evento`, `vlr_nota`, `dt_evento`, `ds_origem`, `dt_carga` |
-| features | `ft_obra` | 1 obra por data de referência | `id_obra`, `dt_referencia`, `vec_embedding`, `qt_leitores`, `vlr_nota_media` |
-| features | `ft_leitor` | 1 leitor por data de referência | `id_leitor`, `dt_referencia`, `vec_perfil`, `ds_generos_preferidos`, `qt_obras_lidas`, `vlr_nota_media` |
-| serving | `srv_recomendacao` | 1 obra recomendada por leitor por geração | `id_leitor`, `id_obra`, `nr_rank`, `vlr_score`, `ds_motivo`, `dt_geracao`, `ds_versao_modelo` |
+| Silver | `stg_ucsd__interactions` | 1 interação | Leitor × livro, com nota |
+| Gold | `dim_leitor` | 1 leitor | Leitores UCSD e leitores reais do app (ids anônimos) |
+| Gold | `fct_interacao` (incremental) | 1 evento | lido, avaliado, abandonado, recomendado, aceito, recusado: a resposta à recomendação volta como evento |
+| Silver | `int_` de features | 1 obra ou leitor por data | Cálculos intermediários, **point-in-time** (só usam eventos anteriores à data, para não vazar o futuro na avaliação) |
+| Gold | `rec_proximo_livro` | 1 obra recomendada por leitor | Top N com o motivo |
 
-Os campos exatos do staging dependem do dicionário da fonte, validado na fase 1 (`docs/dicionario-ucsd.md`).
+## Lógica de recomendação (planejada)
 
-Regras do modelo:
+1. Perfil do leitor: embeddings das sinopses das obras lidas, ponderados pela nota.
+2. Candidatos: similaridade de cosseno com as obras aptas da gold.
+3. Filtros: remove o que já foi lido ou recusado; próximo volume da série tem prioridade.
+4. Motivo: um LLM explica a recomendação a partir das obras lidas mais parecidas.
 
-- A camada raw guarda o JSON inteiro. A extração de campos acontece no staging, então uma mudança na fonte não quebra a ingestão.
-- `id_obra` = hash de `tp_obra` + identificador da fonte. A mesma obra vinda de duas fontes vira um único id.
-- `tp_evento` aceita: lido, avaliado, abandonado, quero_ler, recomendado, aceito, recusado. A recomendação e a resposta do leitor voltam para a mesma `fct_interacao`, e é isso que fecha o feedback loop.
-- Features são **point-in-time**: `ft_leitor` numa `dt_referencia` só usa eventos com `dt_evento` anterior a ela. Isso evita vazar o futuro na avaliação.
-- Atributos específicos de cada tipo ficam em tabelas próprias (`dim_obra_livro`, depois `dim_obra_serie`). A `dim_obra` não ganha colunas que só servem para um tipo.
-- Leitores reais aparecem só com ids anônimos (`leitora_01`). Nenhum dado pessoal é versionado.
+Leitor sem histórico: escolhe gêneros e recebe as obras de nota confiável mais bem avaliadas neles.
 
-## Lógica de recomendação
-
-A recomendação é propositalmente simples: similaridade entre o perfil do leitor e cada obra. O valor do projeto está nos dados que alimentam essa conta.
-
-1. **Perfil do leitor:** `vec_perfil` = média dos embeddings das obras lidas, ponderada pela nota.
-2. **Geração de candidatos:** similaridade de cosseno entre `vec_perfil` e o `vec_embedding` de cada obra, em SQL no BigQuery.
-3. **Filtros:** remove o que já foi lido, abandonado ou recusado.
-4. **Diversidade:** no máximo 2 obras do mesmo autor no top 10.
-5. **Motivo:** um LLM recebe as 3 obras lidas mais parecidas com a recomendada e escreve o porquê em `ds_motivo`.
-
-**Cold start** (leitor sem histórico): o leitor escolhe 3 gêneros e recebe as obras com maior `vlr_nota_media` nesses gêneros.
-
-**Avaliação offline:** esconder as últimas leituras de cada leitor, gerar as recomendações com as features de antes delas e medir:
-
-- **precision@k:** das k recomendadas, quantas o leitor de fato leu depois
-- **cobertura do catálogo:** quantas obras diferentes aparecem nas recomendações
+Avaliação offline: esconder as últimas leituras de cada leitor e medir precision@k e cobertura do catálogo.
 
 ## Servidor MCP
 
-O servidor MCP é a camada de entrega: o Claude chama as ferramentas e conversa com o leitor. Ele é escrito em Python com o SDK oficial de MCP e só lê das camadas core, features e serving, nunca da raw.
+Escrito em Python com o SDK oficial de MCP. O agente (Claude) escolhe a ferramenta e preenche os parâmetros; o servidor só executa SQL fixo e parametrizado na gold. O texto do usuário entra como parâmetro, nunca colado no SQL.
 
-| Ferramenta | Entrada | O que devolve | Tabela de origem |
-| --- | --- | --- | --- |
-| `buscar_historico` | `id_leitor`, limite | Obras lidas com nota e data | `fct_interacao` + `dim_obra` |
-| `buscar_obra` | título ou ISBN | Dados da obra; se não existe, consulta o Google Books e grava na raw | `dim_obra` |
-| `registrar_leitura` | `id_leitor`, `id_obra`, `tp_evento`, nota | Confirmação do evento gravado | grava em `fct_interacao` |
-| `recomendar` | `id_leitor`, n, filtro de gênero opcional | Top n com `vlr_score` e `ds_motivo` | `srv_recomendacao` |
+| Ferramenta | Status | O que faz |
+| --- | --- | --- |
+| `buscar_obra` | ✅ | Busca por termo no título ou na sinopse |
+| `livros_do_autor` | ✅ | Busca por nome do autor |
+| Busca por gênero e por nota | ⬜ | Usa `ds_generos`, `fl_romantasia` e `ds_faixa_nota` |
+| `recomendar`, `registrar_leitura` | ⬜ | Dependem das interações |
 
-Cada ferramenta tem contrato fixo de entrada e saída (Pydantic). Se o schema de uma tabela mudar, o teste do contrato quebra antes de o agente receber dado errado.
+As ferramentas só devolvem obras aptas, com as de nota confiável primeiro, e limitam a resposta (5 por padrão, 20 no máximo).
 
 ## Qualidade e engenharia
 
-| Prática | Como aparece no projeto |
-| --- | --- |
-| SDD | Spec de cada fase escrita antes do código, com critérios de aceite (`docs/`) |
-| Python com boas práticas | Módulos pequenos, tipagem, Pydantic, logs, retry nas chamadas de API |
-| Testes Python | pytest na leitura dos arquivos, no casamento com o catálogo e nos contratos do MCP |
-| Testes dbt | `unique` e `not_null` nas chaves, `relationships` entre fato e dimensões, `accepted_values` em `tp_evento` |
-| Contratos | `contract: enforced` nos modelos de features e serving |
-| Git | Branch por funcionalidade, PRs pequenos, commits descritivos |
-| CI | GitHub Actions a cada PR: ruff, pytest e `dbt build` num dataset de teste |
-| Documentação | `dbt docs` com descrição de cada coluna |
-
-## Escalar para séries
-
-Adicionar séries testa se a plataforma escala para um domínio novo sem retrabalho.
-
-O que muda:
-
-- Nova fonte: TMDB API, com `raw_tmdb` e `stg_tmdb__series`
-- Nova tabela específica: `dim_obra_serie` (temporadas, episódios, plataforma)
-- `dim_obra` passa a receber linhas com `tp_obra` = serie
-
-O que não muda: `fct_interacao`, `ft_leitor`, `srv_recomendacao`, as ferramentas MCP e a lógica de similaridade. Como livro e série ficam no mesmo espaço de embeddings, a recomendação cruzada ("gostou deste livro, então veja esta série") sai sem código novo.
+| Prática | Como aparece | Status |
+| --- | --- | --- |
+| SDD | Spec escrita antes do código, com critérios de aceite (`docs/`) | ✅ |
+| Testes Python | pytest no download, na carga e no servidor MCP | ✅ |
+| Lint | ruff | ✅ |
+| Testes dbt | `unique`, `not_null`, `relationships`, `accepted_values`; achados da fonte como `warn` | ✅ |
+| Git | Branch por funcionalidade, PR, ruleset na `main` | ✅ |
+| CI | GitHub Actions a cada PR: ruff e pytest | ✅ |
+| dbt no CI | `dbt build` a cada PR | ⬜ |
+| Contratos | `contract: enforced` na gold | ⬜ |
 
 ## Roadmap
 
-1. **Fase 0, desenho:** arquitetura, spec da fase 1, repositório e ambiente.
-2. **Fase 1, dados:** ingestão do UCSD e da foto da estante, casamento com o catálogo, staging e core com testes. CI rodando.
-3. **Fase 2, features:** embeddings, `ft_obra` e `ft_leitor` point-in-time, `srv_recomendacao` e avaliação offline.
-4. **Fase 3, entrega:** servidor MCP com as 4 ferramentas, conectado ao Claude.
-5. **Fase 4, novas fontes:** Kindle.
-6. **Fase 5, novo domínio:** séries pela TMDB e recomendação cruzada.
+1. **Fase 0:** desenho, repositório e ambiente. ✅
+2. **Fase 1, dados:** bronze, silver e gold com testes. ✅ (foto da estante e Google Books ⬜)
+3. **Fase 2, recomendação:** interações, features e avaliação offline. ⬜
+4. **Fase 3, entrega:** servidor MCP lendo da gold. ✅ primeira versão
+5. **Fase 4, novas fontes:** Kindle. ⬜
+6. **Fase 5, demonstração:** aplicação web para mostrar o uso na prática. ⬜

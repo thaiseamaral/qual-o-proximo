@@ -1,16 +1,16 @@
 # Qual o Próximo?
 
-Plataforma de recomendação de livros construída de ponta a ponta: ingestão de fontes variadas, modelagem em dbt, feature store, avaliação offline e entrega da recomendação para um agente de IA via MCP.
+Plataforma de recomendação de livros construída de ponta a ponta: ingestão em Python, camadas bronze, silver e gold no BigQuery com dbt, e entrega para um agente de IA via MCP.
 
-O foco do projeto é a **camada de dados**: modelo de eventos, features point-in-time, testes, contratos e CI. O algoritmo de recomendação é propositalmente simples (similaridade de embeddings).
+O foco do projeto é a **camada de dados**: regras de negócio decididas com dados, testes, CI e um servidor MCP que lê só da gold. O algoritmo de recomendação é propositalmente simples.
 
 ## Arquitetura
 
 ```
-Fontes (dataset UCSD, Google Books, foto da estante)
-  → Ingestão em Python → BigQuery (bronze)
-  → dbt: silver → gold
-  → Servidor MCP → Claude como agente
+Dataset UCSD (Goodreads: Children + Young Adult)
+  → Ingestão em Python → BigQuery bronze (JSON bruto)
+  → dbt: silver (views limpas) → gold (dim_obra, regras de negócio)
+  → Servidor MCP (lê só da gold) → Claude como agente
 ```
 
 Documento completo de arquitetura e modelo de dados: [docs/arquitetura.md](docs/arquitetura.md)
@@ -23,7 +23,7 @@ Spec da fase atual: [docs/spec-fase-1.md](docs/spec-fase-1.md)
 | `docs/` | Specs (SDD) e decisões de arquitetura |
 | `ingestao/` | Scripts Python de ingestão |
 | `dbt/` | Projeto dbt (silver e gold) |
-| `mcp_server/` | Servidor MCP (fase 3) |
+| `mcp_server/` | Servidor MCP |
 | `tests/` | Testes pytest |
 | `data/` | Arquivos locais, fora do Git |
 
@@ -51,16 +51,17 @@ dbt debug
 - [x] Fase 0: desenho, repositório e ambiente
 - [ ] Fase 1: ingestão e camadas silver/gold
   - [x] R1: download do dataset UCSD
-  - [x] R2: carga na bronze do BigQuery (livros e autores)
+  - [x] R2: carga na bronze do BigQuery (livros Children e Young Adult, autores)
   - [x] R3: dicionário da fonte
-  - [x] R4: silver (livros, autores e ponte livro-autor)
+  - [x] R4: silver (livros, autores, ponte livro-autor e estantes)
   - [ ] R5/R6: foto da estante e casamento com o catálogo
-  - [ ] R7: camada gold (regras de negócio; o MCP só lê daqui)
+  - [x] R7: gold `dim_obra` (uma linha por obra, gêneros, romantasia, faixa de nota, apto a recomendar)
   - [ ] R8: dbt no CI
 - [ ] Fase 2: features, recomendação e avaliação offline
 - [ ] Fase 3: servidor MCP
-  - [x] Primeira versão: buscar_obra e livros_do_autor consultando a silver
-  - [ ] recomendar, buscar_historico e registrar_leitura
+  - [x] buscar_obra e livros_do_autor lendo da gold
+  - [ ] busca por gênero e nota
+  - [ ] recomendar e registrar_leitura
 - [ ] Fase 4: Kindle
 - [ ] Fase 5: aplicação web de demonstração
 
